@@ -697,10 +697,11 @@
       o.globalCompositeOperation = 'destination-in';
       var vg = o.createLinearGradient(0, 0, 0, H);
       vg.addColorStop(0, 'rgba(0,0,0,1)');
-      vg.addColorStop(0.52, 'rgba(0,0,0,1)');
-      vg.addColorStop(0.63, 'rgba(0,0,0,0.34)');
-      vg.addColorStop(0.72, 'rgba(0,0,0,0.30)');
-      vg.addColorStop(0.84, 'rgba(0,0,0,0.72)');
+      vg.addColorStop(0.44, 'rgba(0,0,0,1)');
+      vg.addColorStop(0.56, 'rgba(0,0,0,0.55)');
+      vg.addColorStop(0.66, 'rgba(0,0,0,0.10)');
+      vg.addColorStop(0.80, 'rgba(0,0,0,0.07)');
+      vg.addColorStop(0.88, 'rgba(0,0,0,0.72)');
       vg.addColorStop(1, 'rgba(0,0,0,0.92)');
       o.fillStyle = vg;
       o.fillRect(0, 0, W, H);
@@ -767,7 +768,8 @@
     c.textBaseline = 'alphabetic';
 
     /* ---------- background ---------- */
-    var bg = c.createLinearGradient(0, 0, W * 0.4, H);
+    /* خلفية واحدة: تدرّج رأسي بسيط على طول الصفحة */
+    var bg = c.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#ffffff');
     bg.addColorStop(0.5, '#fdfcf9');
     bg.addColorStop(1, '#f7f3ea');
@@ -777,13 +779,7 @@
     /* الشريط الجانبي كخلفية تحت التصميم */
     sideBands(c, W, H, k);
 
-    var gl = c.createRadialGradient(W / 2, 430 * k, 30 * k, W / 2, 430 * k, 620 * k);
-    gl.addColorStop(0, 'rgba(255,255,255,0.97)');
-    gl.addColorStop(0.55, 'rgba(255,255,255,0.72)');
-    gl.addColorStop(0.82, 'rgba(255,255,255,0.28)');
-    gl.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = gl;
-    c.fillRect(0, 0, W, H);
+    /* مفيش أي طبقة بيضا منفصلة ورا المحتوى — الخلفية كلها تدرّج واحد هادي */
 
     /* ---------- logo (top-left, on the dark band) ---------- */
     if (logoReady && logo.width) {
