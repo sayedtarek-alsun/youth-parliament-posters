@@ -860,47 +860,48 @@
       c.drawImage(img, cx - dw / 2 + state.ox * k, pBot - dh + state.oy * k, dw, dh);
     } else {
       var fW = 620 * k;
+      var fH = 812 * k - pTop;
       var ax = cx - fW / 2, ay = pTop;
       c.save();
       c.shadowColor = 'rgba(22,38,63,0.20)';
       c.shadowBlur = 30 * k;
       c.shadowOffsetY = 12 * k;
       c.fillStyle = '#ffffff';
-      archPath(c, ax, ay, fW, pH);
+      archPath(c, ax, ay, fW, fH);
       c.fill();
       c.restore();
 
       c.save();
-      archPath(c, ax, ay, fW, pH);
+      archPath(c, ax, ay, fW, fH);
       c.clip();
       if (state.photo) {
         /* الصورة كاملة من غير أي قص — contain */
-        var ps = Math.min(fW / state.photo.width, pH / state.photo.height) * state.zoom;
+        var ps = Math.min(fW / state.photo.width, fH / state.photo.height) * state.zoom;
         var pw = state.photo.width * ps, ph2 = state.photo.height * ps;
-        c.drawImage(state.photo, cx - pw / 2 + state.ox * k, ay + pH / 2 - ph2 / 2 + state.oy * k, pw, ph2);
+        c.drawImage(state.photo, cx - pw / 2 + state.ox * k, ay + fH / 2 - ph2 / 2 + state.oy * k, pw, ph2);
         /* تظليل خفيف أسفل الصورة يعطي عمق */
-        var fade = c.createLinearGradient(0, ay + pH * 0.72, 0, ay + pH);
+        var fade = c.createLinearGradient(0, ay + fH * 0.72, 0, ay + fH);
         fade.addColorStop(0, 'rgba(22,38,63,0)');
         fade.addColorStop(1, 'rgba(22,38,63,0.14)');
         c.fillStyle = fade;
-        c.fillRect(ax, ay, fW, pH);
+        c.fillRect(ax, ay, fW, fH);
       } else {
         /* مكان الصورة فاضي — إطار أنيق بدون أي رسم كرتوني */
-        var phg = c.createLinearGradient(0, ay, 0, ay + pH);
+        var phg = c.createLinearGradient(0, ay, 0, ay + fH);
         phg.addColorStop(0, '#fcfbf8');
         phg.addColorStop(1, '#f2eee5');
         c.fillStyle = phg;
-        c.fillRect(ax, ay, fW, pH);
+        c.fillRect(ax, ay, fW, fH);
 
         /* خط داخلي رفيع */
-        var inX = ax + 18 * k, inY = ay + 20 * k, inW = fW - 36 * k, inH = pH - 40 * k;
+        var inX = ax + 18 * k, inY = ay + 20 * k, inW = fW - 36 * k, inH = fH - 40 * k;
         c.strokeStyle = 'rgba(22,38,63,0.10)';
         c.lineWidth = 1.3 * k;
         archPath(c, inX, inY, inW, inH);
         c.stroke();
 
         /* أيقونة رفع بخطوط رفيعة */
-        var icx = cx, icy = ay + pH * 0.46;
+        var icx = cx, icy = ay + fH * 0.46;
         c.strokeStyle = 'rgba(22,38,63,0.34)';
         c.lineWidth = 3.2 * k;
         c.lineCap = 'round';
@@ -932,7 +933,7 @@
 
       c.strokeStyle = 'rgba(22,38,63,0.42)';
       c.lineWidth = 2.6 * k;
-      archPath(c, ax, ay, fW, pH);
+      archPath(c, ax, ay, fW, fH);
       c.stroke();
     }
 
