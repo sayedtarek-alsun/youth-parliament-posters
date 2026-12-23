@@ -651,7 +651,7 @@
   function photoLimits() {
     if (!state.photo) return { maxX: 0, maxY: 0 };
     if (state.photoCutout) return { maxX: 150, maxY: 110 };
-    var s = Math.max(PHOTO_W / state.photo.width, PHOTO_H / state.photo.height) * state.zoom;
+    var s = Math.min(PHOTO_W / state.photo.width, PHOTO_H / state.photo.height) * state.zoom;
     var w = state.photo.width * s, h = state.photo.height * s;
     return { maxX: Math.max(0, (w - PHOTO_W) / 2), maxY: Math.max(0, (h - PHOTO_H) / 2) };
   }
@@ -833,7 +833,8 @@
       archPath(c, ax, ay, pW, pH);
       c.clip();
       if (state.photo) {
-        var ps = Math.max(pW / state.photo.width, pH / state.photo.height) * state.zoom;
+        /* الصورة كاملة من غير أي قص — contain */
+        var ps = Math.min(pW / state.photo.width, pH / state.photo.height) * state.zoom;
         var pw = state.photo.width * ps, ph2 = state.photo.height * ps;
         c.drawImage(state.photo, cx - pw / 2 + state.ox * k, ay + pH / 2 - ph2 / 2 + state.oy * k, pw, ph2);
         /* تظليل خفيف أسفل الصورة يعطي عمق */
@@ -927,19 +928,31 @@
     if (items.length) {
       var pillH = 72 * k, pillY = 1026 * k;
       var padX = 26 * k, gapIn = 12 * k, gapBetween = 20 * k;
-      var widths = [];
-      items.forEach(function (it) {
-        c.font = font(700, 19 * k);
-        var lw = c.measureText(it.label).width;
-        var vw;
-        if (it.img) vw = 40 * k;
-        else {
-          c.font = font(900, 27 * k);
-          vw = c.measureText(it.value).width;
-        }
-        widths.push(Math.max(lw + gapIn + vw + padX * 2, 140 * k));
-      });
-      var total = widths.reduce(function (a, b) { return a + b; }, 0) + gapBetween * (items.length - 1);
+      var maxTotal = W - 150 * k;
+      /* حجم قيمة الرمز يتظبط لوحده: يبدأ كبير وينزل لحد ما الشريط كله يدخل الصفحة من غير قص */
+      var vSize = 31 * k, widths = [], total = 0;
+      function measurePills(vs) {
+        var ws = [];
+        items.forEach(function (it) {
+          c.font = font(700, 19 * k);
+          var lw = c.measureText(it.label).width;
+          var vw;
+          if (it.img) vw = 40 * k;
+          else {
+            c.font = font(900, vs);
+            vw = c.measureText(it.value).width;
+          }
+          ws.push(Math.max(lw + gapIn + vw + padX * 2, 140 * k));
+        });
+        return ws;
+      }
+      widths = measurePills(vSize);
+      total = widths.reduce(function (a, b) { return a + b; }, 0) + gapBetween * (items.length - 1);
+      while (total > maxTotal && vSize > 17 * k) {
+        vSize -= 1 * k;
+        widths = measurePills(vSize);
+        total = widths.reduce(function (a, b) { return a + b; }, 0) + gapBetween * (items.length - 1);
+      }
       var px2 = cx - total / 2;
 
       items.forEach(function (it, idx) {
@@ -976,7 +989,7 @@
           c.restore();
         } else {
           c.fillStyle = C.navy;
-          c.font = font(900, 27 * k);
+          c.font = font(900, vSize);
           c.fillText(it.value, vRight, cyPill + 2 * k);
         }
         c.textBaseline = 'alphabetic';
@@ -1190,16 +1203,34 @@
     afterEdit();
   }
 
+  /* صورة جديدة: نشيل الخلفية أوتوماتيك (مع إمكانية الرجوع للأصل) */
+  function handleNewPhoto(img, name) {
+    state.photoOrig = img;
+    var cut = detectCutout(img);
+    setPhoto(img, cut, name);
+    $('f-photo').classList.remove('invalid');
+    if (cut) { toast('الصورة مقصوصة من الخلفية — هتظهر من غير إطار'); return; }
+    toast('بنجهّز الصورة…');
+    setTimeout(function () {
+      removeBgBest(img, function (result) {
+        if (!result || !state.photo || state.photoOrig !== img) {
+          if (!result) toast('الصورة جاهزة — تقدر تسحبها وتكبّرها');
+          return;
+        }
+        state.photo = result;
+        state.photoCutout = true;
+        clampOffsets();
+        showEditor();
+        afterEdit();
+        toast('شيلنا الخلفية أوتوماتيك — مش عاجبك؟ دوس «شجّر الأصل»');
+      });
+    }, 60);
+  }
+
   photoEl.addEventListener('change', function () {
     var f = photoEl.files && photoEl.files[0];
     if (!f) return;
-    loadImage(f, function (img) {
-      state.photoOrig = img;
-      var cut = detectCutout(img);
-      setPhoto(img, cut, f.name);
-      $('f-photo').classList.remove('invalid');
-      toast(cut ? 'الصورة مقصوصة من الخلفية — هتظهر من غير إطار' : 'الصورة جاهزة — تقدر تسحبها وتكبّرها');
-    });
+    loadImage(f, function (img) { handleNewPhoto(img, f.name); });
     photoEl.value = '';
   });
 
@@ -1218,13 +1249,7 @@
     dropzone.style.borderColor = '';
     var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (!f) return;
-    loadImage(f, function (img) {
-      state.photoOrig = img;
-      var cut = detectCutout(img);
-      setPhoto(img, cut, f.name);
-      $('f-photo').classList.remove('invalid');
-      toast(cut ? 'الصورة مقصوصة من الخلفية — هتظهر من غير إطار' : 'الصورة جاهزة — تقدر تسحبها وتكبّرها');
-    });
+    loadImage(f, function (img) { handleNewPhoto(img, f.name); });
   });
 
   $('peChange').addEventListener('click', function () { photoEl.click(); });
@@ -1244,7 +1269,7 @@
   });
 
   /* ---------------- شيل الخلفية ---------------- */
-  function removeBg(img, done) {
+  function removeBg(img, done, tolIn) {
     var MAX = 900;
     var s = Math.min(1, MAX / Math.max(img.width, img.height));
     var w = Math.max(2, Math.round(img.width * s));
@@ -1274,7 +1299,7 @@
     for (var y = 0; y < h; y += step) { addSeed((y * w + 0) * 4); addSeed((y * w + w - 1) * 4); }
     if (!pal.length) { done(null); return; }
 
-    var TOL = 46;
+    var TOL = tolIn || 46;
     var removed = new Uint8Array(w * h);
     var queue = new Int32Array(w * h);
     var qh = 0, qt = 0;
@@ -1312,7 +1337,7 @@
     var kept = 0;
     for (var q = 0; q < removed.length; q++) if (!removed[q]) kept++;
     var ratio = kept / removed.length;
-    if (ratio < 0.12 || ratio > 0.985) { done(null); return; }
+    if (ratio < 0.12 || ratio > 0.985) { done(null, ratio); return; }
 
     /* قناع مع تنعيم بسيط للحواف */
     var mask = document.createElement('canvas');
@@ -1346,7 +1371,21 @@
     oc.drawImage(mask, 0, 0, out.width, out.height);
     oc.globalCompositeOperation = 'source-over';
 
-    done(out);
+    done(out, ratio);
+  }
+
+  /* بنجرّب أكتر من حساسية ونختار أحسن نتيجة */
+  function removeBgBest(img, done) {
+    var tols = [46, 38, 30];
+    var i = 0;
+    (function next() {
+      if (i >= tols.length) { done(null); return; }
+      var t = tols[i++];
+      removeBg(img, function (res, ratio) {
+        if (res && ratio >= 0.22 && ratio <= 0.94) { done(res); return; }
+        next();
+      }, t);
+    })();
   }
 
   $('peCutBtn').addEventListener('click', function () {
@@ -1356,7 +1395,7 @@
     btn.disabled = true;
     btn.textContent = 'بشيل الخلفية…';
     setTimeout(function () {
-      removeBg(state.photo, function (result) {
+      removeBgBest(state.photo, function (result) {
         btn.disabled = false;
         btn.textContent = label;
         if (!result) { toast('مش قادر أشيل الخلفية من الصورة دي — جرّب صورة بخلفية سادة'); return; }
