@@ -824,12 +824,13 @@
     var wB = c.measureText('برلمان').width;
     var tGap = 14 * k;
 
-    /* «برلمان» بالأبيض على مساحة كحلية عشان يبان */
-    c.fillStyle = '#16263f';
-    roundRect(c, tRight - wB - 18 * k, 110 * k - 56 * k, wB + 36 * k, 74 * k, 14 * k);
-    c.fill();
-    c.fillStyle = '#ffffff';
+    /* «برلمان» أبيض بحدود غامقة رفيعة — من غير أي بلوك */
     c.font = font(900, 50 * k);
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(20,20,20,0.92)';
+    c.lineWidth = 3.4 * k;
+    c.strokeText('برلمان', tRight, 110 * k);
+    c.fillStyle = '#ffffff';
     c.fillText('برلمان', tRight, 110 * k);
 
     /* «الشباب» بالأسود على الخلفية الفاتحة */
@@ -837,12 +838,10 @@
     c.font = font(900, 50 * k);
     c.fillText('الشباب', tRight - wB - tGap, 110 * k);
 
-    /* «٢٠٢٦» بالأبيض على مساحة كحلية */
+    /* «٢٠٢٦» أبيض بحدود غامقة رفيعة */
     c.font = font(900, 44 * k);
-    var wY = c.measureText('٢٠٢٦').width;
-    c.fillStyle = '#16263f';
-    roundRect(c, tRight - wY - 16 * k, 168 * k - 42 * k, wY + 32 * k, 58 * k, 12 * k);
-    c.fill();
+    c.lineWidth = 3.2 * k;
+    c.strokeText('٢٠٢٦', tRight, 168 * k);
     c.fillStyle = '#ffffff';
     c.fillText('٢٠٢٦', tRight, 168 * k);
 
