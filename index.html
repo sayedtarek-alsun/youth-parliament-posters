@@ -663,9 +663,41 @@
   }
 
   /* ---------------- draw ---------------- */
-  var PHOTO_TOP = 215, PHOTO_BOTTOM = 662, PHOTO_W = 430, PHOTO_H = 447;
+  var PHOTO_TOP = 185, PHOTO_BOTTOM = 930, PHOTO_W = 700, PHOTO_H = 745;
 
   var bandCache = {};
+  var fadeCache = new WeakMap();
+  /* الصورة بتذوب في الخلفية من تحت عشان الاسم يقع فوقها ويبان */
+  function fadedPhoto(img) {
+    var cached = fadeCache.get(img);
+    if (cached) return cached;
+    var cv = document.createElement('canvas');
+    cv.width = img.width; cv.height = img.height;
+    var g = cv.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    var gr = g.createLinearGradient(0, img.height * 0.66, 0, img.height);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.6, 'rgba(0,0,0,0.32)');
+    gr.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = gr;
+    g.fillRect(0, img.height * 0.66, img.width, img.height * 0.34);
+    /* الأطراف الجانبية بتذوب هي كمان عشان مفيش قطع حاد */
+    var gw2 = img.width * 0.09;
+    var gl2 = g.createLinearGradient(0, 0, gw2, 0);
+    gl2.addColorStop(0, 'rgba(0,0,0,1)');
+    gl2.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gl2;
+    g.fillRect(0, 0, gw2, img.height);
+    var gr2 = g.createLinearGradient(img.width, 0, img.width - gw2, 0);
+    gr2.addColorStop(0, 'rgba(0,0,0,1)');
+    gr2.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr2;
+    g.fillRect(img.width - gw2, 0, gw2, img.height);
+    g.globalCompositeOperation = 'source-over';
+    fadeCache.set(img, cv);
+    return cv;
+  }
   function sideBands(c, W, H, k) {
     var key = W + 'x' + H;
     var off = bandCache[key];
@@ -731,8 +763,8 @@
   }
 
   function bottomRibbon(c, W, H, k) {
-    var top = H - 108 * k;
-    var band = 30 * k;
+    var band = 44 * k;
+    var top = H - band * 3;
     c.save();
     c.beginPath();
     c.moveTo(0, top);
@@ -743,12 +775,10 @@
     c.lineTo(0, H);
     c.closePath();
     c.clip();
-    c.fillStyle = C.red;     c.fillRect(0, top - 24 * k, W, band + 24 * k);
+    c.fillStyle = C.red;     c.fillRect(0, top - 30 * k, W, band + 30 * k);
     c.fillStyle = '#ffffff'; c.fillRect(0, top + band, W, band);
     c.fillStyle = '#141414'; c.fillRect(0, top + band * 2, W, H);
     c.restore();
-    c.fillStyle = '#0e1a2c';
-    c.fillRect(0, H - 10 * k, W, 10 * k);
   }
 
   function hairline(c, x1, x2, y, k, alpha) {
@@ -805,32 +835,28 @@
     var pW = PHOTO_W * k, pH = PHOTO_H * k;
 
     if (state.photoCutout && state.photo) {
-      var img = state.photo;
-      var s = Math.min(pH / img.height, (W - 420 * k) / img.width);
+      var img = fadedPhoto(state.photo);
+      var s = Math.min(pH / img.height, pW / img.width);
       var dw = img.width * s, dh = img.height * s;
-      c.save();
-      c.shadowColor = 'rgba(22,38,63,0.18)';
-      c.shadowBlur = 26 * k;
-      c.shadowOffsetY = 14 * k;
       c.drawImage(img, cx - dw / 2 + state.ox * k, pBot - dh + state.oy * k, dw, dh);
-      c.restore();
     } else {
-      var ax = cx - pW / 2, ay = pTop;
+      var fW = 620 * k;
+      var ax = cx - fW / 2, ay = pTop;
       c.save();
       c.shadowColor = 'rgba(22,38,63,0.20)';
       c.shadowBlur = 30 * k;
       c.shadowOffsetY = 12 * k;
       c.fillStyle = '#ffffff';
-      archPath(c, ax, ay, pW, pH);
+      archPath(c, ax, ay, fW, pH);
       c.fill();
       c.restore();
 
       c.save();
-      archPath(c, ax, ay, pW, pH);
+      archPath(c, ax, ay, fW, pH);
       c.clip();
       if (state.photo) {
         /* الصورة كاملة من غير أي قص — contain */
-        var ps = Math.min(pW / state.photo.width, pH / state.photo.height) * state.zoom;
+        var ps = Math.min(fW / state.photo.width, pH / state.photo.height) * state.zoom;
         var pw = state.photo.width * ps, ph2 = state.photo.height * ps;
         c.drawImage(state.photo, cx - pw / 2 + state.ox * k, ay + pH / 2 - ph2 / 2 + state.oy * k, pw, ph2);
         /* تظليل خفيف أسفل الصورة يعطي عمق */
@@ -838,17 +864,17 @@
         fade.addColorStop(0, 'rgba(22,38,63,0)');
         fade.addColorStop(1, 'rgba(22,38,63,0.14)');
         c.fillStyle = fade;
-        c.fillRect(ax, ay, pW, pH);
+        c.fillRect(ax, ay, fW, pH);
       } else {
         /* مكان الصورة فاضي — إطار أنيق بدون أي رسم كرتوني */
         var phg = c.createLinearGradient(0, ay, 0, ay + pH);
         phg.addColorStop(0, '#fcfbf8');
         phg.addColorStop(1, '#f2eee5');
         c.fillStyle = phg;
-        c.fillRect(ax, ay, pW, pH);
+        c.fillRect(ax, ay, fW, pH);
 
         /* خط داخلي رفيع */
-        var inX = ax + 18 * k, inY = ay + 20 * k, inW = pW - 36 * k, inH = pH - 40 * k;
+        var inX = ax + 18 * k, inY = ay + 20 * k, inW = fW - 36 * k, inH = pH - 40 * k;
         c.strokeStyle = 'rgba(22,38,63,0.10)';
         c.lineWidth = 1.3 * k;
         archPath(c, inX, inY, inW, inH);
@@ -887,7 +913,7 @@
 
       c.strokeStyle = 'rgba(22,38,63,0.42)';
       c.lineWidth = 2.6 * k;
-      archPath(c, ax, ay, pW, pH);
+      archPath(c, ax, ay, fW, pH);
       c.stroke();
     }
 
@@ -898,19 +924,19 @@
     c.font = font(900, fit.size);
     c.textAlign = 'center';
     c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.30)';
-    c.fillText(fit.lines[0], cx, 862 * k);
+    c.fillText(fit.lines[0], cx, 880 * k);
 
     /* ---------- subtitle ---------- */
     c.fillStyle = C.navy;
     c.font = font(700, 36 * k);
-    c.fillText('مرشح برلمان شباب مصر', cx, 930 * k);
+    c.fillText('مرشح برلمان شباب مصر', cx, 950 * k);
 
     c.fillStyle = 'rgba(22,38,63,0.85)';
     c.font = font(600, 27 * k);
     var sub2 = state.center ? ('(مركز ' + state.center + ' — محافظة بني سويف)') : '(محافظة بني سويف)';
-    c.fillText(sub2, cx, 972 * k);
+    c.fillText(sub2, cx, 997 * k);
 
-    hairline(c, 70 * k, W - 70 * k, 1004 * k, k, 0.10);
+    hairline(c, 70 * k, W - 70 * k, 1024 * k, k, 0.10);
 
     /* ---------- pills ---------- */
     var items = [];
@@ -918,7 +944,7 @@
     if (state.symbol.trim() || state.symbolImg) items.push({ label: 'الرمز الانتخابي', value: state.symbol.trim(), img: state.symbolImg });
 
     if (items.length) {
-      var pillH = 72 * k, pillY = 1026 * k;
+      var pillH = 72 * k, pillY = 1046 * k;
       var padX = 26 * k, gapIn = 12 * k, gapBetween = 20 * k;
       var maxTotal = W - 150 * k;
       /* حجم قيمة الرمز يتظبط لوحده: يبدأ كبير وينزل لحد ما الشريط كله يدخل الصفحة من غير قص */
@@ -991,7 +1017,7 @@
     }
 
     /* ---------- centers strip ---------- */
-    var stripY = 1148 * k;
+    var stripY = 1166 * k;
     var fs = 24 * k, sepW = 26 * k;
     var widthsC = [], totalC = 0;
     for (var j = 0; j < CENTERS.length; j++) {
