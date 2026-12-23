@@ -183,6 +183,13 @@
   .btn-x{margin-inline-start:auto;background:#fff;border:1px solid var(--line);border-radius:10px;width:31px;height:31px;cursor:pointer;color:#7a8494;font-size:13px;flex:none}
   .pe-warn{margin-top:9px;font-size:12px;color:#8a5a00;background:#fff8e6;border:1px solid #f2e0b0;border-radius:10px;padding:7px 10px}
   .pe-tools{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .brush{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+  .brush-head{font-size:12px;font-weight:800;color:#33415c;margin-bottom:6px}
+  .brush-tools{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}
+  .brush-tools .btn.on{background:#16263f;color:#fff;border-color:#16263f}
+  .brush-size{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin:2px 0}
+  #brushCanvas{display:block;width:100%;max-width:320px;height:auto;margin:8px auto 2px;border-radius:12px;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+  .brush-note{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
   .zoom-label{display:block;font-size:12px;font-weight:800;margin:11px 0 2px}
   input[type=range]{width:100%;accent-color:var(--red);height:26px}
 
@@ -465,6 +472,18 @@
                 <button type="button" class="btn btn-ghost sm" id="peCutBtn">شيل الخلفية</button>
                 <button type="button" class="btn btn-ghost sm" id="peUndo" hidden>رجّع الأصل</button>
               </div>
+              <div class="brush" id="brushPanel" hidden>
+                <div class="brush-head">القص مش مظبوط؟ امسح أو رجّع بالفرشاة على الصورة</div>
+                <div class="brush-tools">
+                  <button type="button" class="btn btn-ghost sm on" id="brErase">امسح</button>
+                  <button type="button" class="btn btn-ghost sm" id="brKeep">رجّع</button>
+                  <button type="button" class="btn btn-ghost sm" id="brReset">رجّع القص الأصلي</button>
+                </div>
+                <label class="brush-size" for="brSize">حجم الفرشاة</label>
+                <input type="range" id="brSize" min="8" max="90" step="2" value="34">
+                <canvas id="brushCanvas" width="600" height="600"></canvas>
+                <div class="brush-note">اسحب بإصبعك على الصورة — مفيش أي حتة من الوش بتتشال لوحدها.</div>
+              </div>
               <label class="zoom-label" for="zoom">تكبير الصورة</label>
               <input type="range" id="zoom" min="1" max="2.4" step="0.01" value="1">
               <span class="hint">اسحب الصورة جوه المعاينة لضبط مكانها.</span>
@@ -577,7 +596,7 @@
     number: '',
     symbol: 'العاصمة الإدارية الجديدة',
     photo: null,
-    photoCutout: false,
+    photoCutout: false, photoBase: null, mask: null, maskOrig: null, brushMode: 'erase', brushSize: 34,
     symbolImg: null,
     zoom: 1,
     ox: 0,
@@ -1221,7 +1240,7 @@
     if (small) {
       warn = 'الصورة صغيرة (' + img.width + '×' + img.height + ') — ممكن تطلع مش واضحة في الطباعة. جرّب صورة أكبر لو عندك.';
     } else if (!state.photoCutout) {
-      warn = 'الصورة بخلفية — هتظهر جوه إطار. لو الخلفية سادة، دوس «شيل الخلفية» وهتطلع من غير إطار.';
+      warn = 'الصورة بخلفية — هتظهر جوه إطار من غير أي قص، عشان مفيش أي جزء من الوش يتشال. لو عندك صورة بخلفية سادة، دوس «شيل الخلفية».';
     }
     $('peWarn').textContent = warn;
     $('peWarn').hidden = !warn;
@@ -1229,6 +1248,15 @@
     $('peCutBtn').hidden = state.photoCutout;
     $('peUndo').hidden = !state.photoOrig;
     zoomEl.value = String(state.zoom);
+
+    var bp = $('brushPanel');
+    var canBrush = !!(state.photoCutout && state.mask && state.photoBase);
+    bp.hidden = !canBrush;
+    if (canBrush) {
+      $('brSize').value = String(state.brushSize);
+      setBrushMode(state.brushMode);
+      drawBrushPanel();
+    }
   }
 
   function setPhoto(img, cutout, name) {
@@ -1248,19 +1276,16 @@
     setPhoto(img, cut, name);
     $('f-photo').classList.remove('invalid');
     if (cut) { toast('الصورة مقصوصة من الخلفية — هتظهر من غير إطار'); return; }
-    toast('بنجهّز الصورة…');
+    toast('بنشيل الخلفية بالذكاء الاصطناعي…');
     setTimeout(function () {
-      removeBgBest(img, function (result) {
-        if (!result || !state.photo || state.photoOrig !== img) {
-          if (!result) toast('الصورة جاهزة — تقدر تسحبها وتكبّرها');
-          return;
-        }
-        state.photo = result;
-        state.photoCutout = true;
+      personCutout(img, function (r, how) {
+        if (!state.photo || state.photoOrig !== img) return;
+        if (!r) { toast('الصورة جاهزة — هتظهر جوه إطار، مفيش قطع في الوش'); return; }
+        applyCutout(r);
         clampOffsets();
         showEditor();
         afterEdit();
-        toast('شيلنا الخلفية أوتوماتيك — مش عاجبك؟ دوس «شجّر الأصل»');
+        toast(how === 'ai' ? 'شيلنا الخلفية بالذكاء الاصطناعي — عدّل بالفرشاة لو محتاج' : 'شيلنا الخلفية — راجع النتيجة بالفرشاة');
       });
     }, 60);
   }
@@ -1294,6 +1319,7 @@
 
   $('peRemove').addEventListener('click', function () {
     state.photo = null; state.photoOrig = null; state.photoCutout = false; state.photoName = '';
+    state.photoBase = null; state.mask = null; state.maskOrig = null;
     state.zoom = 1; state.ox = 0; state.oy = 0;
     showEditor();
     afterEdit();
@@ -1302,6 +1328,7 @@
   $('peUndo').addEventListener('click', function () {
     if (!state.photoOrig) return;
     var orig = state.photoOrig;
+    state.photoBase = null; state.mask = null; state.maskOrig = null;
     setPhoto(orig, detectCutout(orig), state.photoName);
     toast('رجّعنا الصورة الأصلية');
   });
@@ -1426,6 +1453,247 @@
     })();
   }
 
+  /* ---------------- قص بالذكاء الاصطناعي (MediaPipe Selfie Segmentation) ---------------- */
+  var SEG_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+
+  function ensureSeg(cb) {
+    if (window.__segReady) { cb(window.__seg); return; }
+    if (window.__segFailed) { cb(null); return; }
+    if (!window.__segQueue) window.__segQueue = [];
+    window.__segQueue.push(cb);
+    if (window.__segLoading) return;
+    window.__segLoading = true;
+    var s = document.createElement('script');
+    s.src = SEG_CDN + 'selfie_segmentation.js';
+    s.crossOrigin = 'anonymous';
+    var fail = function () {
+      window.__segFailed = true; window.__segLoading = false;
+      var q = window.__segQueue || []; window.__segQueue = [];
+      q.forEach(function (f) { try { f(null); } catch (e) {} });
+    };
+    s.onload = function () {
+      try {
+        var inst = new window.SelfieSegmentation({ locateFile: function (f) { return SEG_CDN + f; } });
+        inst.setOptions({ modelSelection: 1 });
+        window.__seg = inst; window.__segReady = true; window.__segLoading = false;
+        var q = window.__segQueue || []; window.__segQueue = [];
+        q.forEach(function (f) { try { f(inst); } catch (e) {} });
+      } catch (e) { fail(); }
+    };
+    s.onerror = fail;
+    document.head.appendChild(s);
+  }
+
+  /* الماسك: أبيض = الشخص، شفاف = الخلفية */
+  function maskFromSeg(segImg, w, h) {
+    var mc = document.createElement('canvas'); mc.width = w; mc.height = h;
+    var mx = mc.getContext('2d');
+    mx.drawImage(segImg, 0, 0, w, h);
+    var d = mx.getImageData(0, 0, w, h);
+    var p = d.data, keep = 0;
+    for (var i = 0; i < p.length; i += 4) {
+      var v = (p[i] / 255) * (p[i + 3] / 255);
+      var a = Math.round(Math.max(0, Math.min(1, (v - 0.28) / 0.34)) * 255);
+      if (a > 120) keep++;
+      p[i] = 255; p[i + 1] = 255; p[i + 2] = 255; p[i + 3] = a;
+    }
+    var cover = keep / (w * h);
+    if (cover < 0.05 || cover > 0.97) return null;
+    mx.putImageData(d, 0, 0);
+    var soft = document.createElement('canvas'); soft.width = w; soft.height = h;
+    var sx = soft.getContext('2d');
+    try { sx.filter = 'blur(1.6px)'; } catch (e) {}
+    sx.drawImage(mc, 0, 0);
+    try { sx.filter = 'none'; } catch (e) {}
+    soft.cover = cover;
+    return soft;
+  }
+
+  function personMask(img, cb) {
+    ensureSeg(function (inst) {
+      if (!inst) { cb(null); return; }
+      var MAX = 1024;
+      var sc = Math.min(1, MAX / Math.max(img.width, img.height));
+      var w = Math.max(2, Math.round(img.width * sc)), h = Math.max(2, Math.round(img.height * sc));
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; cb(null); } }, 25000);
+      inst.onResults(function (res) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        try { cb(maskFromSeg(res.segmentationMask, w, h)); } catch (e) { cb(null); }
+      });
+      try {
+        var pr = inst.send({ image: cv });
+        if (pr && pr.catch) pr.catch(function () { if (!done) { done = true; clearTimeout(timer); cb(null); } });
+      } catch (e) { if (!done) { done = true; clearTimeout(timer); cb(null); } }
+    });
+  }
+
+  function composeCut(img, mask) {
+    var os = Math.min(1, 1500 / Math.max(img.width, img.height));
+    var w = Math.max(1, Math.round(img.width * os)), h = Math.max(1, Math.round(img.height * os));
+    var base = document.createElement('canvas'); base.width = w; base.height = h;
+    base.getContext('2d').drawImage(img, 0, 0, w, h);
+    var mk = document.createElement('canvas'); mk.width = w; mk.height = h;
+    var mkc = mk.getContext('2d');
+    mkc.imageSmoothingEnabled = true; mkc.imageSmoothingQuality = 'high';
+    mkc.drawImage(mask, 0, 0, w, h);
+    var out = document.createElement('canvas'); out.width = w; out.height = h;
+    var oc = out.getContext('2d');
+    oc.drawImage(base, 0, 0);
+    oc.globalCompositeOperation = 'destination-in';
+    oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(mk, 0, 0);
+    oc.globalCompositeOperation = 'source-over';
+    return { photo: out, base: base, mask: mk };
+  }
+
+  /* قص الشخص بالذكاء الاصطناعي — ولو الموديل مش متاح نرجع للطريقة القديمة، ولو فشلت برضه → إطار */
+  function personCutout(img, done) {
+    personMask(img, function (mask) {
+      if (mask) { done(composeCut(img, mask), 'ai'); return; }
+      removeBgBest(img, function (res) {
+        if (res) { done({ photo: res, base: null, mask: null }, 'flood'); return; }
+        done(null, 'none');
+      });
+    });
+  }
+
+  function cloneCanvas(c) {
+    var o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+    o.getContext('2d').drawImage(c, 0, 0);
+    return o;
+  }
+
+  function applyCutout(r) {
+    if (!r) return false;
+    state.photo = r.photo;
+    state.photoBase = r.base || null;
+    state.mask = r.mask || null;
+    state.maskOrig = r.mask ? cloneCanvas(r.mask) : null;
+    state.photoCutout = true;
+    return true;
+  }
+
+  /* ---------------- فرشاة تعديل القص ---------------- */
+  var brushRect = null, painting = false, lastPaint = 0;
+
+  function setBrushMode(m) {
+    state.brushMode = (m === 'keep') ? 'keep' : 'erase';
+    var e = $('brErase'), k = $('brKeep');
+    if (e && k) {
+      if (state.brushMode === 'erase') { e.classList.add('on'); k.classList.remove('on'); }
+      else { k.classList.add('on'); e.classList.remove('on'); }
+    }
+  }
+
+  function drawBrushPanel() {
+    var cv = $('brushCanvas');
+    if (!cv || !state.photo) return;
+    var W = cv.width, H = cv.height;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    var cell = 20;
+    for (var y = 0; y < H; y += cell) {
+      for (var x = 0; x < W; x += cell) {
+        g.fillStyle = ((x / cell + y / cell) % 2 === 0) ? '#e7e2d8' : '#f6f4ee';
+        g.fillRect(x, y, cell, cell);
+      }
+    }
+    var img = state.photo;
+    var sc = Math.min(W / img.width, H / img.height);
+    var dw = img.width * sc, dh = img.height * sc;
+    var dx = (W - dw) / 2, dy = (H - dh) / 2;
+    brushRect = { dx: dx, dy: dy, dw: dw, dh: dh };
+    g.drawImage(img, dx, dy, dw, dh);
+  }
+
+  function recompose() {
+    if (!state.photoBase || !state.mask) return;
+    var out = document.createElement('canvas');
+    out.width = state.photoBase.width; out.height = state.photoBase.height;
+    var oc = out.getContext('2d');
+    oc.drawImage(state.photoBase, 0, 0);
+    oc.globalCompositeOperation = 'destination-in';
+    oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(state.mask, 0, 0, out.width, out.height);
+    oc.globalCompositeOperation = 'source-over';
+    try { fadeCache.clear(); } catch (e) {}
+    state.photo = out;
+    var t = $('peThumb'); if (t) t.src = thumbOf(out);
+    afterEdit();
+  }
+
+  function brushAt(e) {
+    if (!state.mask || !brushRect || !state.photoBase) return;
+    var cv = $('brushCanvas');
+    var r = cv.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var px = (e.clientX - r.left) * (cv.width / r.width);
+    var py = (e.clientY - r.top) * (cv.height / r.height);
+    var b = brushRect;
+    if (px < b.dx - 6 || px > b.dx + b.dw + 6 || py < b.dy - 6 || py > b.dy + b.dh + 6) return;
+    var mx = (px - b.dx) / b.dw * state.mask.width;
+    var my = (py - b.dy) / b.dh * state.mask.height;
+    var rad = Math.max(2, (state.brushSize / 2) * (state.mask.width / b.dw));
+    var mc = state.mask.getContext('2d');
+    mc.save();
+    if (state.brushMode === 'erase') {
+      mc.globalCompositeOperation = 'destination-out';
+      mc.fillStyle = '#000';
+    } else {
+      mc.globalCompositeOperation = 'source-over';
+      mc.fillStyle = '#fff';
+    }
+    mc.beginPath(); mc.arc(mx, my, rad, 0, Math.PI * 2); mc.fill();
+    mc.restore();
+    var now = Date.now();
+    if (now - lastPaint < 30) return;
+    lastPaint = now;
+    recompose();
+    drawBrushPanel();
+  }
+
+  (function wireBrush() {
+    var cv = $('brushCanvas');
+    if (!cv) return;
+    cv.addEventListener('pointerdown', function (e) {
+      if (!state.mask) return;
+      painting = true;
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+      lastPaint = 0;
+      brushAt(e);
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!painting) return;
+      e.preventDefault();
+      brushAt(e);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      cv.addEventListener(ev, function () {
+        if (!painting) return;
+        painting = false;
+        recompose();
+        drawBrushPanel();
+      });
+    });
+    $('brErase').addEventListener('click', function () { setBrushMode('erase'); });
+    $('brKeep').addEventListener('click', function () { setBrushMode('keep'); });
+    $('brReset').addEventListener('click', function () {
+      if (!state.maskOrig) return;
+      state.mask = cloneCanvas(state.maskOrig);
+      recompose();
+      drawBrushPanel();
+      toast('رجّعنا القص الأصلي');
+    });
+    $('brSize').addEventListener('input', function () {
+      state.brushSize = parseFloat(this.value) || 34;
+    });
+  })();
+
   $('peCutBtn').addEventListener('click', function () {
     if (!state.photo) return;
     var btn = this;
@@ -1433,19 +1701,18 @@
     btn.disabled = true;
     btn.textContent = 'بشيل الخلفية…';
     setTimeout(function () {
-      removeBgBest(state.photo, function (result) {
+      personCutout(state.photoOrig || state.photo, function (r, how) {
         btn.disabled = false;
         btn.textContent = label;
-        if (!result) { toast('مش قادر أشيل الخلفية من الصورة دي — جرّب صورة بخلفية سادة'); return; }
+        if (!r) { toast('مش قادر أشيل الخلفية من الصورة دي — هتفضل جوه إطار'); return; }
         if (!state.photoOrig) state.photoOrig = state.photo;
         var z = state.zoom, ox = state.ox, oy = state.oy;
-        state.photo = result;
-        state.photoCutout = true;
+        applyCutout(r);
         state.zoom = z; state.ox = ox; state.oy = oy;
         clampOffsets();
         showEditor();
         afterEdit();
-        toast('شيلنا الخلفية — شوف النتيجة في المعاينة');
+        toast('شيلنا الخلفية — عدّل بالفرشاة لو فيه حتة مش مظبوطة');
       });
     }, 40);
   });
