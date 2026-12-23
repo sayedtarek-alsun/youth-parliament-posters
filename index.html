@@ -819,12 +819,32 @@
 
     /* ---------- title (top-right) ---------- */
     c.textAlign = 'right';
-    c.fillStyle = C.navy;
     c.font = font(900, 50 * k);
-    c.fillText('برلمان الشباب', W - 62 * k, 110 * k);
+    var tRight = W - 62 * k;
+    var wB = c.measureText('برلمان').width;
+    var tGap = 14 * k;
+
+    /* «برلمان» بالأبيض على مساحة كحلية عشان يبان */
+    c.fillStyle = '#16263f';
+    roundRect(c, tRight - wB - 18 * k, 110 * k - 56 * k, wB + 36 * k, 74 * k, 14 * k);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = font(900, 50 * k);
+    c.fillText('برلمان', tRight, 110 * k);
+
+    /* «الشباب» بالأسود على الخلفية الفاتحة */
     c.fillStyle = '#141414';
+    c.font = font(900, 50 * k);
+    c.fillText('الشباب', tRight - wB - tGap, 110 * k);
+
+    /* «٢٠٢٦» بالأبيض على مساحة كحلية */
     c.font = font(900, 44 * k);
-    c.fillText('٢٠٢٦', W - 62 * k, 168 * k);
+    var wY = c.measureText('٢٠٢٦').width;
+    c.fillStyle = '#16263f';
+    roundRect(c, tRight - wY - 16 * k, 168 * k - 42 * k, wY + 32 * k, 58 * k, 12 * k);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.fillText('٢٠٢٦', tRight, 168 * k);
 
     hairline(c, 70 * k, W - 70 * k, 205 * k, k, 0.10);
 
