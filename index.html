@@ -160,7 +160,7 @@
 
 <div class="wrap hero">
   <h2>بوستر المرشح في دقيقة</h2>
-  <p>اكتب اسمك ورقمك ورمزك الانتخابي، ارفع صورتك — وهتطلعلك البطاقة بالتصميم الموحّد، جاهزة للتحميل والنشر.</p>
+  <p>اكتب اسمك، اختار مركزك، حدّد رمزك الانتخابي، وارفع صورتك — وهتطلعلك البطاقة بالتصميم الموحّد، جاهزة للتحميل والنشر.</p>
 </div>
 
 <main class="wrap">
@@ -174,20 +174,18 @@
         <input type="text" id="name" placeholder="اكتب اسمك كما تحب أن يظهر" autocomplete="name" maxlength="60">
       </div>
 
-      <div class="row2">
-        <div class="field">
-          <label for="center">المركز</label>
-          <select id="center"><option value="">اختر المركز</option></select>
-        </div>
-        <div class="field">
-          <label for="number">رقم المرشح</label>
-          <input type="text" id="number" placeholder="مثال: ١٢" maxlength="6">
-        </div>
+      <div class="field">
+        <label for="center">المركز</label>
+        <select id="center"><option value="">اختر المركز</option></select>
+      </div>
+      <div class="field" style="display:none">
+        <label for="number">رقم المرشح</label>
+        <input type="text" id="number" maxlength="6">
       </div>
 
       <div class="field">
         <label for="symbol">الرمز الانتخابي</label>
-        <input type="text" id="symbol" placeholder="مثال: النخلة أو ٣" maxlength="14">
+        <input type="text" id="symbol" placeholder="العاصمة الإدارية الجديدة" maxlength="40">
         <span class="hint">لو الرمز صورة، ارفعها من الخانة اللي تحت.</span>
       </div>
 
@@ -208,13 +206,6 @@
           <span class="fname" id="photoName">لا يوجد ملف</span>
         </div>
         <span class="hint">أفضل نتيجة: صورة PNG بخلفية شفافة (قصاصة) — تظهر من غير إطار زي البوسترات. الصور العادية بتظهر جوه إطار على شكل قوس.</span>
-      </div>
-
-      <div class="field">
-        <label class="switch">
-          <input type="checkbox" id="highlight" checked>
-          تمييز مركز المرشح في شريط المراكز
-        </label>
       </div>
 
       <div class="actions">
@@ -283,14 +274,13 @@
     name: '',
     center: '',
     number: '',
-    symbol: '',
+    symbol: 'العاصمة الإدارية الجديدة',
     photo: null,
     photoCutout: false,
     symbolImg: null,
     zoom: 1,
     ox: 0,
-    oy: 0,
-    highlight: true
+    oy: 0
   };
 
   var logo = new Image();
@@ -372,6 +362,71 @@
   }
 
   /* ---------------- draw ---------------- */
+  var PHOTO_TOP = 215, PHOTO_BOTTOM = 662, PHOTO_W = 430, PHOTO_H = 447;
+
+  function sideBands(c, W, H, k) {
+    var gw = 215 * k;
+    var lg = c.createLinearGradient(0, 0, gw, 0);
+    lg.addColorStop(0, '#14356a');
+    lg.addColorStop(0.34, 'rgba(20,53,106,0.72)');
+    lg.addColorStop(0.68, 'rgba(20,53,106,0.22)');
+    lg.addColorStop(1, 'rgba(20,53,106,0)');
+    c.fillStyle = lg;
+    c.fillRect(0, 0, gw, H);
+
+    var rg = c.createLinearGradient(W, 0, W - gw, 0);
+    rg.addColorStop(0, '#c8102e');
+    rg.addColorStop(0.34, 'rgba(200,16,46,0.72)');
+    rg.addColorStop(0.68, 'rgba(200,16,46,0.22)');
+    rg.addColorStop(1, 'rgba(200,16,46,0)');
+    c.fillStyle = rg;
+    c.fillRect(W - gw, 0, gw, H);
+  }
+
+  function miniFlag(c, x, y, w, h, rot, alpha) {
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(x, y);
+    c.rotate(rot);
+    c.beginPath();
+    c.moveTo(0, 0);
+    for (var i = 0; i <= w; i += 6) c.lineTo(i, Math.sin((i / w) * Math.PI * 2) * (h * 0.16));
+    c.lineTo(w, h);
+    for (var j = w; j >= 0; j -= 6) c.lineTo(j, h + Math.sin((j / w) * Math.PI * 2) * (h * 0.16));
+    c.closePath();
+    c.clip();
+    c.fillStyle = '#c8102e'; c.fillRect(-10, -20, w + 20, h / 3 + 20);
+    c.fillStyle = '#ffffff'; c.fillRect(-10, h / 3, w + 20, h / 3);
+    c.fillStyle = '#141414'; c.fillRect(-10, (h / 3) * 2, w + 20, h);
+    c.restore();
+  }
+
+  function bottomRibbon(c, W, H, k) {
+    var top = H - 108 * k;
+    var band = 30 * k;
+    c.save();
+    c.beginPath();
+    c.moveTo(0, top);
+    for (var x = 0; x <= W; x += 8 * k) {
+      c.lineTo(x, top + Math.sin((x / W) * Math.PI * 3.2) * 8 * k);
+    }
+    c.lineTo(W, H);
+    c.lineTo(0, H);
+    c.closePath();
+    c.clip();
+    c.fillStyle = C.red;     c.fillRect(0, top - 24 * k, W, band + 24 * k);
+    c.fillStyle = '#ffffff'; c.fillRect(0, top + band, W, band);
+    c.fillStyle = '#141414'; c.fillRect(0, top + band * 2, W, H);
+    c.restore();
+    c.fillStyle = '#0e1a2c';
+    c.fillRect(0, H - 10 * k, W, 10 * k);
+  }
+
+  function hairline(c, x1, x2, y, k, alpha) {
+    c.fillStyle = 'rgba(22,38,63,' + (alpha || 0.16) + ')';
+    c.fillRect(x1, y, x2 - x1, 1.4 * k);
+  }
+
   function draw(c, W) {
     var k = W / CARD_W;
     var H = CARD_H * k;
@@ -384,46 +439,42 @@
     c.textBaseline = 'alphabetic';
 
     /* ---------- background ---------- */
-    c.fillStyle = C.cream;
+    var bg = c.createLinearGradient(0, 0, W * 0.4, H);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(0.5, '#fdfcf9');
+    bg.addColorStop(1, '#f7f3ea');
+    c.fillStyle = bg;
     c.fillRect(0, 0, W, H);
 
-    var wash = c.createRadialGradient(W * 0.5, 620 * k, 60 * k, W * 0.5, 620 * k, 720 * k);
-    wash.addColorStop(0, 'rgba(200,16,46,0.045)');
-    wash.addColorStop(1, 'rgba(200,16,46,0)');
-    c.fillStyle = wash;
-    c.fillRect(0, 160 * k, W, H - 160 * k);
+    var gl = c.createRadialGradient(W / 2, 430 * k, 30 * k, W / 2, 430 * k, 560 * k);
+    gl.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gl.addColorStop(0.6, 'rgba(255,255,255,0.35)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gl;
+    c.fillRect(0, 0, W, H);
 
-    /* ---------- masthead ---------- */
-    var mh = 168 * k;
-    var mg = c.createLinearGradient(0, 0, W, mh);
-    mg.addColorStop(0, '#1a2d4a');
-    mg.addColorStop(0.6, '#16263f');
-    mg.addColorStop(1, '#101d31');
-    c.fillStyle = mg;
-    c.fillRect(0, 0, W, mh);
+    sideBands(c, W, H, k);
 
-    // logo (top-left)
-    var lh = 128 * k;
+    /* ---------- logo (top-left, on the dark band) ---------- */
     if (logoReady && logo.width) {
-      var lw = lh * (logo.width / logo.height);
-      c.drawImage(logo, 66 * k, (mh - lh) / 2, lw, lh);
+      var lh = 104 * k, lw = lh * (logo.width / logo.height);
+      c.drawImage(logo, 52 * k, 56 * k, lw, lh);
     }
 
-    // title (top-right)
+    /* ---------- title (top-right) ---------- */
     c.textAlign = 'right';
-    c.fillStyle = C.white;
-    c.font = font(900, 40 * k);
-    c.fillText('برلمان الشباب ٢٠٢٦', W - 66 * k, 78 * k);
-    c.fillStyle = '#e6c86e';
-    c.font = font(700, 25 * k);
-    c.fillText('محافظة بني سويف', W - 66 * k, 120 * k);
+    c.fillStyle = C.navy;
+    c.font = font(900, 50 * k);
+    c.fillText('برلمان الشباب', W - 62 * k, 110 * k);
+    c.fillStyle = C.red;
+    c.font = font(900, 44 * k);
+    c.fillText('٢٠٢٦', W - 62 * k, 168 * k);
 
-    // flag line under masthead
-    var fl = 12 * k;
-    var seg = W / 3;
-    c.fillStyle = C.red; c.fillRect(0, mh, seg, fl);
-    c.fillStyle = '#ffffff'; c.fillRect(seg, mh, seg, fl);
-    c.fillStyle = '#111111'; c.fillRect(seg * 2, mh, seg, fl);
+    hairline(c, 70 * k, W - 70 * k, 205 * k, k, 0.10);
+
+    /* ---------- small flag accents ---------- */
+    miniFlag(c, 70 * k, 372 * k, 186 * k, 52 * k, -0.08, 0.78);
+    miniFlag(c, W - 70 * k - 186 * k, 372 * k, 186 * k, 52 * k, 0.08, 0.78);
 
     /* ---------- photo ---------- */
     var cx = W / 2;
@@ -431,23 +482,21 @@
     var pW = PHOTO_W * k, pH = PHOTO_H * k;
 
     if (state.photoCutout && state.photo) {
-      // free-standing cutout
       var img = state.photo;
-      var s = Math.min(pH / img.height, (W - 240 * k) / img.width);
+      var s = Math.min(pH / img.height, (W - 420 * k) / img.width);
       var dw = img.width * s, dh = img.height * s;
       c.save();
-      c.shadowColor = 'rgba(22,38,63,0.22)';
-      c.shadowBlur = 34 * k;
+      c.shadowColor = 'rgba(22,38,63,0.18)';
+      c.shadowBlur = 26 * k;
       c.shadowOffsetY = 14 * k;
       c.drawImage(img, cx - dw / 2 + state.ox * k, pBot - dh + state.oy * k, dw, dh);
       c.restore();
     } else {
-      // arched frame
       var ax = cx - pW / 2, ay = pTop;
       c.save();
-      c.shadowColor = 'rgba(22,38,63,0.16)';
-      c.shadowBlur = 26 * k;
-      c.shadowOffsetY = 10 * k;
+      c.shadowColor = 'rgba(22,38,63,0.20)';
+      c.shadowBlur = 30 * k;
+      c.shadowOffsetY = 12 * k;
       c.fillStyle = '#ffffff';
       archPath(c, ax, ay, pW, pH);
       c.fill();
@@ -462,22 +511,22 @@
         c.drawImage(state.photo, cx - pw / 2 + state.ox * k, ay + pH / 2 - ph2 / 2 + state.oy * k, pw, ph2);
       } else {
         var phg = c.createLinearGradient(0, ay, 0, ay + pH);
-        phg.addColorStop(0, '#e8e2d6');
-        phg.addColorStop(1, '#d9d2c3');
+        phg.addColorStop(0, '#f0ebe1');
+        phg.addColorStop(1, '#e2dac9');
         c.fillStyle = phg;
         c.fillRect(ax, ay, pW, pH);
 
-        c.fillStyle = 'rgba(22,38,63,0.18)';
+        c.fillStyle = 'rgba(22,38,63,0.16)';
         c.beginPath();
-        c.arc(cx, ay + pH * 0.40, 68 * k, 0, Math.PI * 2);
+        c.arc(cx, ay + pH * 0.40, 64 * k, 0, Math.PI * 2);
         c.fill();
         c.beginPath();
-        c.ellipse(cx, ay + pH * 0.94, 132 * k, 104 * k, 0, Math.PI, 0);
+        c.ellipse(cx, ay + pH * 0.95, 126 * k, 96 * k, 0, Math.PI, 0);
         c.fill();
 
-        c.fillStyle = 'rgba(22,38,63,0.45)';
+        c.fillStyle = 'rgba(22,38,63,0.42)';
         c.font = font(700, 26 * k);
-        c.fillText('ارفع صورتك', cx, ay + pH - 34 * k);
+        c.fillText('ارفع صورتك', cx, ay + pH - 28 * k);
       }
       c.restore();
 
@@ -489,79 +538,74 @@
 
     /* ---------- name ---------- */
     var nameText = state.name.trim() || 'اسم المرشح';
-    c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.32)';
-    var fit = fitName(c, nameText, 900 * k, 84 * k, 44 * k);
+    c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.30)';
+    var fit = fitName(c, nameText, 900 * k, 88 * k, 44 * k);
     c.font = font(900, fit.size);
     c.textAlign = 'center';
-    var lineH = fit.size * 1.12;
-    var lastBase = 900 * k;
+    var lineH = fit.size * 1.14;
+    var lastBase = 862 * k;
     var firstBase = fit.lines.length > 1 ? lastBase - lineH : lastBase;
     for (var i = 0; i < fit.lines.length; i++) c.fillText(fit.lines[i], cx, firstBase + i * lineH);
 
     /* ---------- subtitle ---------- */
-    c.fillStyle = C.red;
-    c.font = font(700, 36 * k);
-    c.fillText('مرشح برلمان شباب مصر', cx, 962 * k);
-
     c.fillStyle = C.navy;
+    c.font = font(700, 36 * k);
+    c.fillText('مرشح برلمان شباب مصر', cx, 930 * k);
+
+    c.fillStyle = 'rgba(22,38,63,0.85)';
     c.font = font(600, 27 * k);
-    var sub2 = state.center ? ('مركز ' + state.center + ' — محافظة بني سويف') : 'محافظة بني سويف';
-    c.fillText(sub2, cx, 1004 * k);
+    var sub2 = state.center ? ('(مركز ' + state.center + ' — محافظة بني سويف)') : '(محافظة بني سويف)';
+    c.fillText(sub2, cx, 972 * k);
 
-    /* ---------- pills: number + symbol ---------- */
-    var pillH = 78 * k, pillY = 1042 * k;
+    hairline(c, 70 * k, W - 70 * k, 1004 * k, k, 0.10);
+
+    /* ---------- pills ---------- */
     var items = [];
-
-    if (state.number.trim()) {
-      items.push({ label: 'رقم المرشح', value: state.number.trim() });
-    }
-    if (state.symbol.trim() || state.symbolImg) {
-      items.push({ label: 'الرمز الانتخابي', value: state.symbol.trim(), img: state.symbolImg });
-    }
+    if (state.number.trim()) items.push({ label: 'رقم المرشح', value: state.number.trim() });
+    if (state.symbol.trim() || state.symbolImg) items.push({ label: 'الرمز الانتخابي', value: state.symbol.trim(), img: state.symbolImg });
 
     if (items.length) {
-      var padX = 26 * k, gapIn = 12 * k, gapBetween = 22 * k;
+      var pillH = 72 * k, pillY = 1026 * k;
+      var padX = 26 * k, gapIn = 12 * k, gapBetween = 20 * k;
       var widths = [];
       items.forEach(function (it) {
-        var w = 0;
         c.font = font(700, 19 * k);
         var lw = c.measureText(it.label).width;
         var vw;
-        if (it.img) { vw = 46 * k; }
+        if (it.img) vw = 40 * k;
         else {
-          c.font = font(900, 30 * k);
+          c.font = font(900, 27 * k);
           vw = c.measureText(it.value).width;
         }
-        w = lw + gapIn + vw + padX * 2;
-        widths.push(Math.max(w, 150 * k));
+        widths.push(Math.max(lw + gapIn + vw + padX * 2, 140 * k));
       });
       var total = widths.reduce(function (a, b) { return a + b; }, 0) + gapBetween * (items.length - 1);
-      var x = cx - total / 2;
+      var px2 = cx - total / 2;
 
       items.forEach(function (it, idx) {
         var w = widths[idx];
         c.fillStyle = '#ffffff';
-        roundRect(c, x, pillY, w, pillH, pillH / 2);
+        roundRect(c, px2, pillY, w, pillH, pillH / 2);
         c.fill();
-        c.strokeStyle = 'rgba(22,38,63,0.55)';
-        c.lineWidth = 2 * k;
-        roundRect(c, x, pillY, w, pillH, pillH / 2);
+        c.strokeStyle = 'rgba(22,38,63,0.40)';
+        c.lineWidth = 1.6 * k;
+        roundRect(c, px2, pillY, w, pillH, pillH / 2);
         c.stroke();
 
         var cyPill = pillY + pillH / 2;
-        var innerX = x + padX;
+        var innerX = px2 + padX;
         c.textAlign = 'right';
         c.textBaseline = 'middle';
         c.fillStyle = C.muted;
         c.font = font(700, 19 * k);
-        c.fillText(it.label, innerX + (c.measureText(it.label).width), cyPill + 1 * k);
+        c.fillText(it.label, innerX + c.measureText(it.label).width, cyPill + 1 * k);
 
         var vx = innerX + c.measureText(it.label).width + gapIn;
         if (it.img) {
-          var box = 46 * k;
+          var box = 40 * k;
           c.save();
           c.beginPath();
-          roundRect(c, vx, cyPill - box / 2, box, box, 6 * k);
+          roundRect(c, vx, cyPill - box / 2, box, box, 5 * k);
           c.clip();
           var is = Math.max(box / it.img.width, box / it.img.height);
           var iw = it.img.width * is, ih = it.img.height * is;
@@ -569,28 +613,18 @@
           c.restore();
         } else {
           c.fillStyle = C.navy;
-          c.font = font(900, 30 * k);
-          c.fillText(it.value, vx + c.measureText(it.value).width, cyPill + 1 * k);
+          c.font = font(900, 27 * k);
+          c.fillText(it.value, vx + c.measureText(it.value).width, cyPill + 2 * k);
         }
         c.textBaseline = 'alphabetic';
         c.textAlign = 'center';
-
-        x += w + gapBetween;
+        px2 += w + gapBetween;
       });
     }
 
     /* ---------- centers strip ---------- */
-    var barX = 66 * k, barW = W - 132 * k, barY = 1158 * k, barH = 104 * k;
-    c.fillStyle = '#ffffff';
-    roundRect(c, barX, barY, barW, barH, 16 * k);
-    c.fill();
-    c.strokeStyle = C.line;
-    c.lineWidth = 2 * k;
-    roundRect(c, barX, barY, barW, barH, 16 * k);
-    c.stroke();
-
-    var fs = 25 * k;
-    var sepW = 26 * k;
+    var stripY = 1148 * k;
+    var fs = 24 * k, sepW = 26 * k;
     var widthsC = [], totalC = 0;
     for (var j = 0; j < CENTERS.length; j++) {
       c.font = font(700, fs);
@@ -601,37 +635,33 @@
     totalC += sepW * (CENTERS.length - 1);
 
     var xR = W / 2 + totalC / 2;
-    var textY = barY + barH / 2 + fs * 0.35;
-
+    var textY = stripY + fs;
     for (var m = 0; m < CENTERS.length; m++) {
-      var isActive = state.highlight && CENTERS[m] === state.center;
-      c.font = font(isActive ? 900 : 600, fs);
-
+      var isActive = CENTERS[m] === state.center;
+      c.font = font(isActive ? 900 : 700, fs);
       if (isActive) {
-        var padA = 16 * k;
+        var padA = 15 * k;
         var pw2 = widthsC[m] + padA * 2;
         c.fillStyle = C.red;
-        roundRect(c, xR - widthsC[m] - padA, barY + (barH - 52 * k) / 2, pw2, 52 * k, 26 * k);
+        roundRect(c, xR - widthsC[m] - padA, stripY - 6 * k, pw2, 44 * k, 22 * k);
         c.fill();
       }
-
       c.textAlign = 'right';
-      c.fillStyle = isActive ? '#ffffff' : 'rgba(22,38,63,0.78)';
+      c.fillStyle = isActive ? '#ffffff' : 'rgba(22,38,63,0.82)';
       c.fillText(CENTERS[m], xR, textY);
-
       xR -= widthsC[m];
       if (m < CENTERS.length - 1) {
-        c.fillStyle = 'rgba(22,38,63,0.28)';
+        c.fillStyle = 'rgba(200,16,46,0.55)';
         c.textAlign = 'center';
-        c.font = font(600, 20 * k);
-        c.fillText('•', xR - sepW / 2, textY);
+        c.font = font(700, 16 * k);
+        c.fillText('•', xR - sepW / 2, textY - 1 * k);
         xR -= sepW;
       }
     }
+    hairline(c, 70 * k, W - 70 * k, 1200 * k, k, 0.10);
 
-    /* ---------- bottom accent ---------- */
-    c.fillStyle = C.red; c.fillRect(0, H - 16 * k, W, 5 * k);
-    c.fillStyle = C.navyDeep; c.fillRect(0, H - 11 * k, W, 11 * k);
+    /* ---------- bottom flag ribbon ---------- */
+    bottomRibbon(c, W, H, k);
 
     c.restore();
   }
@@ -640,7 +670,7 @@
   function render() { draw(ctx, CARD_W, CARD_H); }
 
   var nameEl = $('name'), centerEl = $('center'), numberEl = $('number'), symbolEl = $('symbol'),
-      photoEl = $('photo'), symbolImgEl = $('symbolImg'), zoomEl = $('zoom'), highlightEl = $('highlight');
+      photoEl = $('photo'), symbolImgEl = $('symbolImg'), zoomEl = $('zoom');
 
   CENTERS.forEach(function (name) {
     var o = document.createElement('option');
@@ -687,7 +717,6 @@
   numberEl.addEventListener('input', function () { state.number = numberEl.value; render(); });
   symbolEl.addEventListener('input', function () { state.symbol = symbolEl.value; render(); });
   centerEl.addEventListener('change', function () { state.center = centerEl.value; render(); });
-  highlightEl.addEventListener('change', function () { state.highlight = highlightEl.checked; render(); });
 
   photoEl.addEventListener('change', function () {
     var f = photoEl.files && photoEl.files[0];
@@ -743,9 +772,10 @@
     photoEl.value = ''; symbolImgEl.value = '';
     $('photoName').textContent = 'لا يوجد ملف';
     $('symbolImgName').textContent = 'لا يوجد ملف';
-    state = { name: '', center: '', number: '', symbol: '', photo: null, photoCutout: false,
-              symbolImg: null, zoom: 1, ox: 0, oy: 0, highlight: true };
-    highlightEl.checked = true; zoomEl.value = '1';
+    state = { name: '', center: '', number: '', symbol: 'العاصمة الإدارية الجديدة', photo: null, photoCutout: false,
+              symbolImg: null, zoom: 1, ox: 0, oy: 0 };
+    symbolEl.value = 'العاصمة الإدارية الجديدة';
+    zoomEl.value = '1';
     render();
   });
 
@@ -789,6 +819,7 @@
     document.fonts.ready.then(render).catch(function () {});
   }
 
+  symbolEl.value = state.symbol;
   render();
 })();
 </script>
