@@ -967,23 +967,31 @@
       c.stroke();
     }
 
-    /* ---------- بلور خفيف ورا الاسم عشان يبان ---------- */
-    var bandTop = 792 * k, bandBot = 1016 * k;
-    c.save();
-    c.beginPath();
-    c.rect(0, bandTop, W, bandBot - bandTop);
-    c.clip();
-    try { c.filter = 'blur(' + Math.round(20 * k) + 'px)'; } catch (e) {}
-    c.drawImage(c.canvas, 0, 0, W, H);
-    try { c.filter = 'none'; } catch (e) {}
-    c.restore();
-    var veil = c.createLinearGradient(0, bandTop, 0, bandBot);
-    veil.addColorStop(0, 'rgba(252,250,245,0)');
-    veil.addColorStop(0.16, 'rgba(252,250,245,0.82)');
-    veil.addColorStop(0.82, 'rgba(252,250,245,0.82)');
-    veil.addColorStop(1, 'rgba(252,250,245,0.10)');
+    /* ---------- بلور ناعم ورا الاسم عشان يبان ---------- */
+    var bandTop = 792 * k, bandBot = 1014 * k, soft = 54 * k;
+    var bc = document.createElement('canvas'); bc.width = W; bc.height = H;
+    var bx = bc.getContext('2d');
+    try { bx.filter = 'blur(' + Math.round(13 * k) + 'px)'; } catch (e) {}
+    bx.drawImage(c.canvas, 0, 0, W, H);
+    try { bx.filter = 'none'; } catch (e) {}
+    bx.globalCompositeOperation = 'destination-in';
+    var gm = bx.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
+    gm.addColorStop(0, 'rgba(0,0,0,0)');
+    gm.addColorStop(0.3, 'rgba(0,0,0,1)');
+    gm.addColorStop(0.7, 'rgba(0,0,0,1)');
+    gm.addColorStop(1, 'rgba(0,0,0,0)');
+    bx.fillStyle = gm;
+    bx.fillRect(0, 0, W, H);
+    c.drawImage(bc, 0, 0);
+
+    /* طبقة فاتحة ناعمة: بتخلّي الاسم مقروء من غير أي حافة حادة */
+    var veil = c.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
+    veil.addColorStop(0, 'rgba(253,252,249,0)');
+    veil.addColorStop(0.24, 'rgba(253,252,249,0.72)');
+    veil.addColorStop(0.62, 'rgba(253,252,249,0.72)');
+    veil.addColorStop(1, 'rgba(253,252,249,0)');
     c.fillStyle = veil;
-    c.fillRect(0, bandTop, W, bandBot - bandTop);
+    c.fillRect(0, bandTop - soft, W, (bandBot - bandTop) + soft * 2);
 
     /* ---------- name ---------- */
     var nameText = state.name.trim() || 'اسم المرشح';
