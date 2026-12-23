@@ -12,6 +12,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script type="module">
+  try {
+    const m = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs');
+    window.__imgly = m.default || m.removeBackground || m;
+  } catch (e) { window.__imglyFailed = true; }
+  window.dispatchEvent(new Event('imgly-ready'));
+</script>
 <style>
   :root{
     --navy:#16263f;
@@ -183,6 +190,10 @@
   .btn-x{margin-inline-start:auto;background:#fff;border:1px solid var(--line);border-radius:10px;width:31px;height:31px;cursor:pointer;color:#7a8494;font-size:13px;flex:none}
   .pe-warn{margin-top:9px;font-size:12px;color:#8a5a00;background:#fff8e6;border:1px solid #f2e0b0;border-radius:10px;padding:7px 10px}
   .pe-tools{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .cutprog{margin-top:9px;background:#eef2f8;border:1px solid #dbe3ef;border-radius:10px;padding:8px 10px}
+  .cutprog-bar{height:6px;background:#dbe3ef;border-radius:99px;overflow:hidden;margin-bottom:5px}
+  .cutprog-bar i{display:block;height:100%;width:4%;background:#16263f;border-radius:99px;transition:width .25s}
+  .cutprog span{font-size:11.5px;font-weight:700;color:#33415c}
   .brush{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
   .brush-head{font-size:12px;font-weight:800;color:#33415c;margin-bottom:6px}
   .brush-tools{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}
@@ -470,7 +481,11 @@
               <div class="pe-tools">
                 <button type="button" class="btn btn-ghost sm" id="peChange">تغيير الصورة</button>
                 <button type="button" class="btn btn-ghost sm" id="peCutBtn">شيل الخلفية</button>
-                <button type="button" class="btn btn-ghost sm" id="peUndo" hidden>رجّع الأصل</button>
+                <button type="button" class="btn btn-ghost sm" id="peUndo" hidden>بدون إزالة خلفية</button>
+              </div>
+              <div class="cutprog" id="cutProg" hidden>
+                <div class="cutprog-bar"><i id="cutProgFill"></i></div>
+                <span id="cutProgTxt">بنجهّز موديل القص…</span>
               </div>
               <div class="brush" id="brushPanel" hidden>
                 <div class="brush-head">القص مش مظبوط؟ امسح أو رجّع بالفرشاة على الصورة</div>
@@ -744,16 +759,12 @@
       o.fillStyle = rg;
       o.fillRect(W - gw, 0, gw, H);
 
-      /* الشريط بيخف عند منطقة الاسم عشان المحتوى يبان فوقه */
+      /* الشرائط مكمّلة لآخر التصميم من غير أي قطع */
       o.globalCompositeOperation = 'destination-in';
       var vg = o.createLinearGradient(0, 0, 0, H);
       vg.addColorStop(0, 'rgba(0,0,0,1)');
-      vg.addColorStop(0.44, 'rgba(0,0,0,1)');
-      vg.addColorStop(0.56, 'rgba(0,0,0,0.55)');
-      vg.addColorStop(0.66, 'rgba(0,0,0,0.10)');
-      vg.addColorStop(0.80, 'rgba(0,0,0,0.07)');
-      vg.addColorStop(0.88, 'rgba(0,0,0,0.72)');
-      vg.addColorStop(1, 'rgba(0,0,0,0.92)');
+      vg.addColorStop(0.9, 'rgba(0,0,0,1)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.96)');
       o.fillStyle = vg;
       o.fillRect(0, 0, W, H);
       o.globalCompositeOperation = 'source-over';
@@ -955,6 +966,24 @@
       archPath(c, ax, ay, fW, fH);
       c.stroke();
     }
+
+    /* ---------- بلور خفيف ورا الاسم عشان يبان ---------- */
+    var bandTop = 792 * k, bandBot = 1016 * k;
+    c.save();
+    c.beginPath();
+    c.rect(0, bandTop, W, bandBot - bandTop);
+    c.clip();
+    try { c.filter = 'blur(' + Math.round(20 * k) + 'px)'; } catch (e) {}
+    c.drawImage(c.canvas, 0, 0, W, H);
+    try { c.filter = 'none'; } catch (e) {}
+    c.restore();
+    var veil = c.createLinearGradient(0, bandTop, 0, bandBot);
+    veil.addColorStop(0, 'rgba(252,250,245,0)');
+    veil.addColorStop(0.16, 'rgba(252,250,245,0.82)');
+    veil.addColorStop(0.82, 'rgba(252,250,245,0.82)');
+    veil.addColorStop(1, 'rgba(252,250,245,0.10)');
+    c.fillStyle = veil;
+    c.fillRect(0, bandTop, W, bandBot - bandTop);
 
     /* ---------- name ---------- */
     var nameText = state.name.trim() || 'اسم المرشح';
@@ -1509,6 +1538,64 @@
     return soft;
   }
 
+  /* ---------------- ISNet (imgly) — موديل أقوى للقص ---------------- */
+  var IMGLY_MODEL = 'isnet_quint8';
+
+  function cutProgress(txt, pct) {
+    var box = $('cutProg'), fill = $('cutProgFill'), t = $('cutProgTxt');
+    if (!box) return;
+    if (txt === null) { box.hidden = true; return; }
+    box.hidden = false;
+    if (t) t.textContent = txt;
+    if (fill) fill.style.width = Math.max(4, Math.min(100, pct || 0)) + '%';
+  }
+
+  function maskFromAlpha(im, w, h) {
+    var mc = document.createElement('canvas'); mc.width = w; mc.height = h;
+    var mx = mc.getContext('2d');
+    mx.drawImage(im, 0, 0, w, h);
+    var d = mx.getImageData(0, 0, w, h);
+    var p = d.data, keep = 0;
+    for (var i = 0; i < p.length; i += 4) {
+      var v = Math.round(Math.max(0, Math.min(1, (p[i + 3] - 26) / 190)) * 255);
+      if (v > 120) keep++;
+      p[i] = 255; p[i + 1] = 255; p[i + 2] = 255; p[i + 3] = v;
+    }
+    var cover = keep / (w * h);
+    if (cover < 0.03 || cover > 0.97) return null;
+    mx.putImageData(d, 0, 0);
+    return mc;
+  }
+
+  function imglyMask(img, cb) {
+    if (typeof window.__imgly !== 'function') { cb(null); return; }
+    var MAX = 1800;
+    var sc = Math.min(1, MAX / Math.max(img.width, img.height));
+    var w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(img, 0, 0, w, h);
+    cutProgress('بنجهّز موديل القص — أول مرة بس بيحمّل الموديل', 3);
+    cv.toBlob(function (blob) {
+      if (!blob) { cb(null); return; }
+      var started = false;
+      window.__imgly(blob, {
+        model: IMGLY_MODEL,
+        output: { format: 'image/png' },
+        progress: function (key, cur, total) {
+          var pct = total ? (cur / total) * 100 : 0;
+          cutProgress('بنحمّل موديل القص… ' + Math.round(cur / 1048576) + ' من ' + Math.round(total / 1048576) + ' ميجا', pct);
+        }
+      }).then(function (out) {
+        cutProgress('بنحسب القص…', 97);
+        var u = URL.createObjectURL(out);
+        var im = new Image();
+        im.onload = function () { URL.revokeObjectURL(u); cb(maskFromAlpha(im, w, h)); };
+        im.onerror = function () { URL.revokeObjectURL(u); cb(null); };
+        im.src = u;
+      }).catch(function () { cb(null); });
+    }, 'image/png');
+  }
+
   function personMask(img, cb) {
     ensureSeg(function (inst) {
       if (!inst) { cb(null); return; }
@@ -1585,13 +1672,29 @@
   }
 
   /* قص الشخص بالذكاء الاصطناعي — ولو الموديل مش متاح نرجع للطريقة القديمة، ولو فشلت برضه → إطار */
+  function waitImgly(cb) {
+    if (typeof window.__imgly === 'function') { cb(true); return; }
+    if (window.__imglyFailed) { cb(false); return; }
+    var t0 = Date.now();
+    var iv = setInterval(function () {
+      if (typeof window.__imgly === 'function') { clearInterval(iv); cb(true); }
+      else if (window.__imglyFailed || Date.now() - t0 > 25000) { clearInterval(iv); cb(false); }
+    }, 250);
+  }
+
   function personCutout(img, done) {
-    personMask(img, function (mask) {
-      if (mask) { done(composeCut(img, mask), 'ai'); return; }
-      removeBgBest(img, function (res) {
-        if (res) { done({ photo: res, base: null, mask: null }, 'flood'); return; }
-        done(null, 'none');
+    waitImgly(function () {
+    imglyMask(img, function (m1) {
+      if (m1) { cutProgress(null); done(composeCut(img, m1), 'imgly'); return; }
+      cutProgress(null);
+      personMask(img, function (m2) {
+        if (m2) { done(composeCut(img, m2), 'ai'); return; }
+        removeBgBest(img, function (res) {
+          if (res) { done({ photo: res, base: null, mask: null }, 'flood'); return; }
+          done(null, 'none');
+        });
       });
+    });
     });
   }
 
