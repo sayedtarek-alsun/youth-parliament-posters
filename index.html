@@ -901,10 +901,6 @@
     var fit = fitName(c, nameText, 720 * k, 88 * k, 26 * k);
     c.font = font(900, fit.size);
     c.textAlign = 'center';
-    c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(255,255,255,0.88)';
-    c.lineWidth = 12 * k;
-    c.strokeText(fit.lines[0], cx, 862 * k);
     c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.30)';
     c.fillText(fit.lines[0], cx, 862 * k);
 
