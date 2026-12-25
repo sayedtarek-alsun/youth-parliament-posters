@@ -744,8 +744,8 @@
       var lg = o.createLinearGradient(0, 0, gw, 0);
       lg.addColorStop(0, '#0d0d10');
       lg.addColorStop(0.26, 'rgba(13,13,16,0.96)');
-      lg.addColorStop(0.52, 'rgba(13,13,16,0.62)');
-      lg.addColorStop(0.76, 'rgba(13,13,16,0.26)');
+      lg.addColorStop(0.52, 'rgba(13,13,16,0.74)');
+      lg.addColorStop(0.76, 'rgba(13,13,16,0.42)');
       lg.addColorStop(1, 'rgba(13,13,16,0)');
       o.fillStyle = lg;
       o.fillRect(0, 0, gw, H);
@@ -753,8 +753,8 @@
       var rg = o.createLinearGradient(W, 0, W - gw, 0);
       rg.addColorStop(0, '#c8102e');
       rg.addColorStop(0.26, 'rgba(200,16,46,0.92)');
-      rg.addColorStop(0.52, 'rgba(200,16,46,0.58)');
-      rg.addColorStop(0.76, 'rgba(200,16,46,0.22)');
+      rg.addColorStop(0.52, 'rgba(200,16,46,0.70)');
+      rg.addColorStop(0.76, 'rgba(200,16,46,0.38)');
       rg.addColorStop(1, 'rgba(200,16,46,0)');
       o.fillStyle = rg;
       o.fillRect(W - gw, 0, gw, H);
@@ -967,31 +967,38 @@
       c.stroke();
     }
 
-    /* ---------- بلور ناعم ورا الاسم عشان يبان ---------- */
-    var bandTop = 792 * k, bandBot = 1014 * k, soft = 54 * k;
-    var bc = document.createElement('canvas'); bc.width = W; bc.height = H;
-    var bx = bc.getContext('2d');
-    try { bx.filter = 'blur(' + Math.round(13 * k) + 'px)'; } catch (e) {}
-    bx.drawImage(c.canvas, 0, 0, W, H);
-    try { bx.filter = 'none'; } catch (e) {}
-    bx.globalCompositeOperation = 'destination-in';
-    var gm = bx.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
-    gm.addColorStop(0, 'rgba(0,0,0,0)');
-    gm.addColorStop(0.3, 'rgba(0,0,0,1)');
-    gm.addColorStop(0.7, 'rgba(0,0,0,1)');
-    gm.addColorStop(1, 'rgba(0,0,0,0)');
-    bx.fillStyle = gm;
-    bx.fillRect(0, 0, W, H);
-    c.drawImage(bc, 0, 0);
-
-    /* طبقة فاتحة ناعمة: بتخلّي الاسم مقروء من غير أي حافة حادة */
-    var veil = c.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
-    veil.addColorStop(0, 'rgba(253,252,249,0)');
-    veil.addColorStop(0.24, 'rgba(253,252,249,0.72)');
-    veil.addColorStop(0.62, 'rgba(253,252,249,0.72)');
-    veil.addColorStop(1, 'rgba(253,252,249,0)');
-    c.fillStyle = veil;
-    c.fillRect(0, bandTop - soft, W, (bandBot - bandTop) + soft * 2);
+    /* ---------- طبقة فاتحة ناعمة ورا الاسم (ما بتلمسش الشرائط الجانبية) ---------- */
+    var bandTop = 786 * k, bandBot = 1016 * k, soft = 58 * k;
+    var sc = document.createElement('canvas'); sc.width = W; sc.height = H;
+    var sx2 = sc.getContext('2d');
+    var vg2 = sx2.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
+    vg2.addColorStop(0, 'rgba(253,252,249,0)');
+    vg2.addColorStop(0.26, 'rgba(253,252,249,0.86)');
+    vg2.addColorStop(0.6, 'rgba(253,252,249,0.86)');
+    vg2.addColorStop(1, 'rgba(253,252,249,0)');
+    sx2.fillStyle = vg2;
+    sx2.fillRect(0, bandTop - soft, W, (bandBot - bandTop) + soft * 2);
+    /* تلاشي رأسي */
+    sx2.globalCompositeOperation = 'destination-in';
+    var gv = sx2.createLinearGradient(0, bandTop - soft, 0, bandBot + soft);
+    gv.addColorStop(0, 'rgba(0,0,0,0)');
+    gv.addColorStop(0.3, 'rgba(0,0,0,1)');
+    gv.addColorStop(0.7, 'rgba(0,0,0,1)');
+    gv.addColorStop(1, 'rgba(0,0,0,0)');
+    sx2.fillStyle = gv;
+    sx2.fillRect(0, 0, W, H);
+    /* تلاشي أفقي: النص بس، والشرائط تفضل نضيفة */
+    var gh = sx2.createLinearGradient(0, 0, W, 0);
+    gh.addColorStop(0, 'rgba(0,0,0,0)');
+    gh.addColorStop(0.19, 'rgba(0,0,0,0)');
+    gh.addColorStop(0.33, 'rgba(0,0,0,1)');
+    gh.addColorStop(0.67, 'rgba(0,0,0,1)');
+    gh.addColorStop(0.81, 'rgba(0,0,0,0)');
+    gh.addColorStop(1, 'rgba(0,0,0,0)');
+    sx2.fillStyle = gh;
+    sx2.fillRect(0, 0, W, H);
+    sx2.globalCompositeOperation = 'source-over';
+    c.drawImage(sc, 0, 0);
 
     /* ---------- name ---------- */
     var nameText = state.name.trim() || 'اسم المرشح';
