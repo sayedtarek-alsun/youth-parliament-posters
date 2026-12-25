@@ -1093,11 +1093,11 @@
         items.forEach(function (it) {
           c.font = font(700, 19 * k);
           var lw = c.measureText(it.label).width;
-          var vw;
-          if (it.img) vw = 40 * k;
-          else {
+          var vw = 0;
+          if (it.img) vw += 42 * k + gapIn;
+          if (it.value) {
             c.font = font(900, vs);
-            vw = c.measureText(it.value).width;
+            vw += c.measureText(it.value).width;
           }
           ws.push(Math.max(lw + gapIn + vw + padX * 2, 140 * k));
         });
@@ -1137,9 +1137,12 @@
         if (it.img) {
           var box = 42 * k;
           drawCircleIcon(c, it.img, vRight - box / 2, cyPill, box, k);
-        } else {
+          vRight -= box + gapIn;
+        }
+        if (it.value) {
           c.fillStyle = C.navy;
           c.font = font(900, vSize);
+          c.textAlign = 'right';
           c.fillText(it.value, vRight, cyPill + 2 * k);
         }
         c.textBaseline = 'alphabetic';
