@@ -1049,23 +1049,11 @@
 
     /* ---------- name ---------- */
     var nameText = state.name.trim() || 'اسم المرشح';
-    var symPic = symbolPic();
-    var iconBox = symPic ? 76 * k : 0;
-    var iconGap = symPic ? 22 * k : 0;
-    var fit = fitName(c, nameText, (720 * k) - iconBox - iconGap, 88 * k, 26 * k);
+    var fit = fitName(c, nameText, 720 * k, 88 * k, 26 * k);
     c.font = font(900, fit.size);
-    var nameW = c.measureText(nameText).width;
-    var groupW = nameW + iconBox + iconGap;
-    var groupRight = cx + groupW / 2;
-    c.textAlign = 'right';
-    c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.30)';
-    c.fillText(nameText, groupRight - iconBox - iconGap, 880 * k);
-    if (symPic) {
-      var iconCy = 880 * k - fit.size * 0.34;
-      var iconCx = groupRight - iconBox / 2;
-      drawCircleIcon(c, symPic, iconCx, iconCy, iconBox, k);
-    }
     c.textAlign = 'center';
+    c.fillStyle = state.name.trim() ? C.navy : 'rgba(22,38,63,0.30)';
+    c.fillText(nameText, cx, 880 * k);
 
     /* ---------- subtitle ---------- */
     c.fillStyle = C.navy;
@@ -1728,6 +1716,28 @@
     /* نقص على حدود الشخص عشان يطلع كبير في البوستر */
     var box = maskBox(mk);
     if (box && box.w > 40 && box.h > 40) {
+      /* توسيط الراس: نزحزح القص بحيث مركز الراس/الكتفين يقع في نص الصفحة */
+      try {
+        var hy = box.y + Math.round(box.h * 0.12);
+        var hh = Math.max(4, Math.round(box.h * 0.26));
+        var hx0 = Math.max(0, box.x - Math.round(box.w * 0.14));
+        var hw = Math.min(mk.width - hx0, Math.round(box.w * 1.28));
+        var hd = mk.getContext('2d').getImageData(hx0, hy, hw, hh).data;
+        var sumX = 0, cnt = 0;
+        for (var yy = 0; yy < hh; yy++) {
+          for (var xx = 0; xx < hw; xx++) {
+            if (hd[(yy * hw + xx) * 4 + 3] > 60) { sumX += xx; cnt++; }
+          }
+        }
+        if (cnt > 50) {
+          var headCx = hx0 + sumX / cnt;
+          var maxShift = box.w * 0.15;
+          var dx = Math.max(-maxShift, Math.min(maxShift, headCx - (box.x + box.w / 2)));
+          var nx = Math.round(box.x + dx);
+          box.x = Math.max(0, Math.min(mk.width - box.w, nx));
+        }
+      } catch (e) {}
+
       var cb = document.createElement('canvas'); cb.width = box.w; cb.height = box.h;
       cb.getContext('2d').drawImage(base, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
       var cm = document.createElement('canvas'); cm.width = box.w; cm.height = box.h;
@@ -2060,8 +2070,7 @@
     if (d.center && CENTERS.indexOf(d.center) !== -1) { centerEl.value = d.center; state.center = d.center; }
     if (d.symbol) { symbolEl.value = d.symbol; state.symbol = d.symbol; }
     if (typeof d.zoom === 'number') { state.zoom = d.zoom; zoomEl.value = String(d.zoom); }
-    if (typeof d.ox === 'number') state.ox = d.ox;
-    if (typeof d.oy === 'number') state.oy = d.oy;
+    state.ox = 0; state.oy = 0;   /* الصورة دايمًا في النص */
 
     if (d.photo) {
       var img = new Image();
