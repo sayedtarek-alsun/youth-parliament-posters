@@ -54,6 +54,9 @@
   img{max-width:100%}
   .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
   section{scroll-margin-top:76px}
+  #editForm{scroll-margin-top:86px;scroll-margin-bottom:96px}
+  @keyframes flashPanel{0%{box-shadow:0 0 0 0 rgba(200,16,46,.55)}100%{box-shadow:0 0 0 14px rgba(200,16,46,0)}}
+  #editForm.flash{animation:flashPanel .9s ease-out 2}
 
   /* ---------------- header ---------------- */
   .site-header{
@@ -422,7 +425,7 @@
 
       <div class="grid">
 
-        <section class="panel form-panel">
+        <section class="panel form-panel" id="editForm">
           <div class="panel-head">
             <h3>بيانات المرشح</h3>
             <span class="autosave" id="saveState">بياناتك بتتحفظ تلقائيًا</span>
@@ -578,7 +581,7 @@
 
 <div class="sticky-bar" id="stickyBar">
   <button class="btn btn-primary" id="download2" type="button">تحميل البوستر</button>
-  <a class="btn btn-ghost" href="#studio">تعديل البيانات</a>
+  <a class="btn btn-ghost" href="#editForm" id="editLink">تعديل البيانات</a>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -2162,6 +2165,24 @@
     paintExtras();
     toast('مسحنا البيانات — ابدأ من جديد');
   });
+
+  /* زرار «تعديل البيانات»: يودّي على الخانات نفسها مش على أول القسم */
+  var editLink = $('editLink');
+  if (editLink) {
+    editLink.addEventListener('click', function (e) {
+      var f = $('editForm');
+      if (!f) return;
+      e.preventDefault();
+      f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      f.classList.remove('flash');
+      void f.offsetWidth;
+      f.classList.add('flash');
+      setTimeout(function () {
+        try { nameEl.focus({ preventScroll: true }); } catch (err) { try { nameEl.focus(); } catch (e2) {} }
+      }, 420);
+      setTimeout(function () { f.classList.remove('flash'); }, 2200);
+    });
+  }
 
   /* ---------------- شريط الموبايل ---------------- */
   var bar = $('stickyBar');
